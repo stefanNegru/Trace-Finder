@@ -1,4 +1,5 @@
 package analysis;
+
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -18,6 +19,7 @@ import model.MalformedLine;
 import model.RawLine;
 import model.SuspiciousIp;
 import model.UnknownPattern;
+import util.TextCleaner;
 
 public class Analyzer {
 
@@ -25,92 +27,122 @@ public class Analyzer {
             DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss")
                     .withResolverStyle(ResolverStyle.STRICT);
 
-    public static AnalysisResult analyze(
-        List<RawLine> rawLines,
-        Map<String, Integer> rules,
-        LocalDateTime startTime,
-        LocalDateTime endTime
+    private final Map<String, Integer> rules;
+    private final LocalDateTime startTime;
+    private final LocalDateTime endTime;
+
+    private final Map<String, Integer> activitySummary = new LinkedHashMap<>();
+    private final List<FlaggedEntry> flaggedEntries = new ArrayList<>();
+    private final List<UnknownPattern> unknownPatterns = new ArrayList<>();
+    private final List<MalformedLine> malformedLines = new ArrayList<>();
+    private final Map<String, Integer> entriesByIp = new HashMap<>();
+    private final Set<String> suspiciousIpSet = new HashSet<>();
+
+    public Analyzer(
+            Map<String, Integer> rules,
+            LocalDateTime startTime,
+            LocalDateTime endTime
     ) {
-        Map<String, Integer> activitySummary = new LinkedHashMap<>();
+        this.rules = rules;
+        this.startTime = startTime;
+        this.endTime = endTime;
+
         for (String ruleLevel : rules.keySet()) {
             activitySummary.put(ruleLevel, 0);
         }
+    }
 
-        List<FlaggedEntry> flaggedEntries = new ArrayList<>();
-        List<UnknownPattern> unknownPatterns = new ArrayList<>();
-        List<MalformedLine> malformedLines = new ArrayList<>();
-        List<SuspiciousIp> suspiciousIps = new ArrayList<>();
+    public void processLine(RawLine rawLine) {
 
-        Map<String, Integer> entriesByIp = new HashMap<>();
-        Set<String> suspiciousIpSet = new HashSet<>();
-            
-
-        for (RawLine rawLine : rawLines) {
-            String[] fields = rawLine.content().split("\\|", -1);
-
-            if (fields.length != 5) {
-                malformedLines.add(
-                        new MalformedLine(rawLine.lineNumber(), rawLine.content())
-                );
-                continue;
-            }
-
-            String timestamp = fields[0].trim();
-            String level = fields[1].trim();
-            String sourceIp = fields[2].trim();
-            //String target = fields[3].trim();
-            //String action = fields[4].trim();
-
-            LocalDateTime parsedTimestamp;
-            
-            try {
-                parsedTimestamp = LocalDateTime.parse(
-                        timestamp,
-                        TIMESTAMP_FORMATTER
-                );
-            } catch (DateTimeParseException e) {
-                malformedLines.add(new MalformedLine(rawLine.lineNumber(), rawLine.content()));
-                continue;
-            }
-
-            if (startTime != null && parsedTimestamp.isBefore(startTime)) {
-                continue;
-            }
-
-            if (endTime != null && !parsedTimestamp.isBefore(endTime)) {
-                continue;
-            }
-
-            entriesByIp.put(
-                    sourceIp,
-                    entriesByIp.getOrDefault(sourceIp, 0) + 1
+        if (rawLine.oversized()) {
+            malformedLines.add(
+                new MalformedLine(rawLine.lineNumber(), rawLine.content())
             );
-
-            if (!rules.containsKey(level)) {
-                unknownPatterns.add(
-                        new UnknownPattern(rawLine.lineNumber(), rawLine.content())
-                );
-                continue;
-            }
-
-            int count = activitySummary.getOrDefault(level, 0);
-            activitySummary.put(level, count + 1);
-
-            int severityScore = rules.get(level);
-
-            if (severityScore >= 3) {
-                flaggedEntries.add(
-                        new FlaggedEntry(rawLine.content(), severityScore)
-                );
-                suspiciousIpSet.add(sourceIp);
-            }
+            return;
         }
 
-        flaggedEntries.sort(
-            Comparator.comparingInt(
-                FlaggedEntry::severityScore
-            ).reversed()
+        String[] fields = rawLine.content().split("\\|", -1);
+
+        if (fields.length != 5) {
+            malformedLines.add(
+                    new MalformedLine(
+                            rawLine.lineNumber(),
+                            rawLine.content()
+                    )
+            );
+            return;
+        }
+
+        String timestamp = TextCleaner.clean(fields[0]);
+        String level = TextCleaner.clean(fields[1]);
+        String sourceIp = TextCleaner.clean(fields[2]);
+
+        LocalDateTime parsedTimestamp;
+
+        try {
+            parsedTimestamp = LocalDateTime.parse(
+                    timestamp,
+                    TIMESTAMP_FORMATTER
+            );
+        } catch (DateTimeParseException e) {
+            malformedLines.add(
+                    new MalformedLine(
+                            rawLine.lineNumber(),
+                            rawLine.content()
+                    )
+            );
+            return;
+        }
+
+        if (startTime != null && parsedTimestamp.isBefore(startTime)) {
+            return;
+        }
+
+        if (endTime != null && !parsedTimestamp.isBefore(endTime)) {
+            return;
+        }
+
+        entriesByIp.put(
+                sourceIp,
+                entriesByIp.getOrDefault(sourceIp, 0) + 1
         );
+
+        if (!rules.containsKey(level)) {
+            unknownPatterns.add(
+                    new UnknownPattern(
+                            rawLine.lineNumber(),
+                            rawLine.content()
+                    )
+            );
+            return;
+        }
+
+        int count = activitySummary.getOrDefault(level, 0);
+        activitySummary.put(level, count + 1);
+
+        int severityScore = rules.get(level);
+
+        if (severityScore >= 3) {
+            flaggedEntries.add(
+                    new FlaggedEntry(
+                            rawLine.content(),
+                            severityScore
+                    )
+            );
+
+            suspiciousIpSet.add(sourceIp);
+        }
+    }
+
+    public AnalysisResult finish() {
+
+        flaggedEntries.sort(
+                Comparator.comparingInt(
+                        FlaggedEntry::severityScore
+                ).reversed()
+        );
+
+        List<SuspiciousIp> suspiciousIps = new ArrayList<>();
 
         for (String ip : suspiciousIpSet) {
             suspiciousIps.add(
