@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 import model.AnalysisResult;
@@ -466,5 +467,256 @@ class AnalyzerTest {
 
         assertEquals(1,
                 result.malformedLines().get(0).lineNumber());
+    }
+//////////////////////////////////////////////////////////////////////////////////////
+///                             Securing input
+//////////////////////////////////////////////////////////////////////////////////////
+    @Test
+    void shouldCleanHiddenCharactersFromLevel() {
+        Map<String, Integer> rules = Map.of("HIGH", 5);
+
+        Analyzer analyzer = new Analyzer(
+            rules,
+            null,
+            null
+        );
+
+        String line = "2026-12-20 12:00:00|HIG\u200BH|192.168.1.10|server-01|login_failed";
+
+        analyzer.processLine(new RawLine(1, line));
+
+        AnalysisResult result = analyzer.finish();
+
+        assertEquals(1, result.activitySummary().get("HIGH"));
+        assertEquals(1, result.flaggedEntries().size());
+        assertTrue(result.unknownPatterns().isEmpty());
+        assertTrue(result.malformedLines().isEmpty());
+    }
+
+    @Test
+    void shouldGroupEntriesByCleanedIp() {
+        Map<String, Integer> rules = Map.of("HIGH", 5);
+
+        Analyzer analyzer = new Analyzer(
+            rules,
+            null,
+            null
+        );
+
+        analyzer.processLine(new RawLine(
+            1,
+            "2026-12-20 12:00:00|HIGH|192.168.1.10|server-01|login_failed"
+        ));
+
+        analyzer.processLine(new RawLine(
+            2,
+            "2026-12-20 12:01:00|HIGH|192.168.\u200B1.10|server-01|login_failed"
+        ));
+
+        AnalysisResult result = analyzer.finish();
+
+        assertEquals(1, result.suspiciousIps().size());
+        assertEquals(2, result.suspiciousIps().get(0).entryCount());
+        assertEquals("192.168.1.10", result.suspiciousIps().get(0).ip());
+    }
+
+    @Test
+    void shouldCleanWhitespaceFromFields() {
+        Map<String, Integer> rules = Map.of("HIGH", 5);
+
+        Analyzer analyzer = new Analyzer(
+            rules,
+            null,
+            null
+        );
+
+        analyzer.processLine(new RawLine(
+            1,
+            " 2026-12-20 12:00:00 | HIGH | 192.168.1.10 | server-01 | login_failed"
+        ));
+
+        AnalysisResult result = analyzer.finish();
+
+        assertEquals(1, result.activitySummary().get("HIGH"));
+        assertEquals(1, result.flaggedEntries().size());
+        assertTrue(result.malformedLines().isEmpty());
+    }
+
+    @Test
+    void shouldPreserveOriginalLineForUnknownPattern() {
+        Map<String, Integer> rules = Map.of("HIGH", 5);
+
+        Analyzer analyzer = new Analyzer(
+            rules,
+            null,
+            null
+        );
+
+        String originalLine =
+            "2026-12-20 12:00:00| UNKNOWN |192.168.1.10|server-01|login_failed";
+
+        analyzer.processLine(new RawLine(1, originalLine));
+
+        AnalysisResult result = analyzer.finish();
+
+        assertEquals(1, result.unknownPatterns().size());
+        assertEquals(
+            originalLine,
+            result.unknownPatterns().get(0).content()
+        );
+    }
+
+    @Test
+    void shouldPreserveOriginalMalformedLine() {
+        Analyzer analyzer = new Analyzer(
+            Map.of("HIGH", 5),
+            null,
+            null
+        );
+
+        String originalLine =
+            "2026-12-20 12:00:00|HIGH|192.168.1.10|server-01";
+
+        analyzer.processLine(new RawLine(7, originalLine));
+
+        AnalysisResult result = analyzer.finish();
+
+        assertEquals(1, result.malformedLines().size());
+        assertEquals(7, result.malformedLines().get(0).lineNumber());
+        assertEquals(
+            originalLine,
+            result.malformedLines().get(0).content()
+        );
+    }
+
+    @Test
+    void shouldRecordOversizedLineAsMalformed() {
+        Analyzer analyzer = new Analyzer(
+            Map.of("HIGH", 5),
+            null,
+            null
+        );
+
+        String content = "a".repeat(256)
+            + "... [line truncated: exceeds 4096 characters]";
+
+        analyzer.processLine(new RawLine(3, content, true));
+
+        AnalysisResult result = analyzer.finish();
+
+        assertEquals(1, result.malformedLines().size());
+        assertEquals(3, result.malformedLines().get(0).lineNumber());
+        assertEquals(
+            content,
+            result.malformedLines().get(0).content()
+        );
+
+        assertTrue(result.flaggedEntries().isEmpty());
+        assertTrue(result.unknownPatterns().isEmpty());
+    }
+
+    @Test
+    void shouldRejectLineWithExtraDelimiters() {
+        Analyzer analyzer = new Analyzer(
+            Map.of("HIGH", 5),
+            null,
+            null
+        );
+
+        String originalLine =
+            "2026-12-20 12:00:00|HIGH|192.168.1.10|server-01|login_failed|extra";
+
+        analyzer.processLine(new RawLine(1, originalLine));
+
+        AnalysisResult result = analyzer.finish();
+
+        assertEquals(1, result.malformedLines().size());
+        assertEquals(
+            originalLine,
+            result.malformedLines().get(0).content()
+        );
+    }
+
+    @Test
+    void shouldPreserveOriginalLineForFlaggedEntry() {
+        Map<String, Integer> rules = Map.of("HIGH", 5);
+
+        Analyzer analyzer = new Analyzer(rules, null, null);
+
+        String originalLine =
+            "2026-12-20 12:00:00 | HIG\u200BH | 192.168.1.10 | server-01 | login_failed";
+
+        analyzer.processLine(new RawLine(1, originalLine));
+
+        AnalysisResult result = analyzer.finish();
+
+        assertEquals(1, result.flaggedEntries().size());
+
+        assertEquals(
+            originalLine,
+            result.flaggedEntries().get(0).originalLine()
+        );
+
+        assertEquals(5, result.flaggedEntries().get(0).severityScore());
+    }
+
+    @Test
+    void shouldIncludeUnknownEntriesInSuspiciousIpCount() {
+        Map<String, Integer> rules = Map.of(
+            "HIGH", 5
+        );
+
+        Analyzer analyzer = new Analyzer(rules, null, null);
+
+        analyzer.processLine(new RawLine(
+            1,
+            "2026-12-20 12:00:00|HIGH|192.168.1.10|server-01|login_failed"
+        ));
+
+        analyzer.processLine(new RawLine(
+            2,
+            "2026-12-20 12:01:00|UNKNOWN|192.168.1.10|server-01|unknown_event"
+        ));
+
+        AnalysisResult result = analyzer.finish();
+
+        assertEquals(1, result.suspiciousIps().size());
+
+        assertEquals(
+            "192.168.1.10",
+            result.suspiciousIps().get(0).ip()
+        );
+
+        assertEquals(
+            2,
+            result.suspiciousIps().get(0).entryCount()
+        );
+
+        assertEquals(1, result.unknownPatterns().size());
+    }
+
+    @Test
+    void shouldPreserveOriginalLineForInvalidTimestamp() {
+        Analyzer analyzer = new Analyzer(
+            Map.of("HIGH", 5),
+            null,
+            null
+        );
+
+        String originalLine =
+            "2026-13-20 12:00:00|HIGH|192.168.1.10|server-01|login_failed";
+
+        analyzer.processLine(new RawLine(8, originalLine));
+
+        AnalysisResult result = analyzer.finish();
+
+        assertEquals(1, result.malformedLines().size());
+
+        assertEquals(8, result.malformedLines().get(0).lineNumber());
+
+        assertEquals(
+            originalLine,
+            result.malformedLines().get(0).content()
+        );
     }
 }
