@@ -11,6 +11,22 @@ import model.AnalysisResult;
 import model.RawLine;
 
 class AnalyzerTest {
+
+    private AnalysisResult analyze(
+            List<RawLine> rawLines,
+            Map<String, Integer> rules,
+            LocalDateTime startTime,
+            LocalDateTime endTime) {
+
+        Analyzer analyzer = new Analyzer(rules, startTime, endTime);
+
+        for (RawLine rawLine : rawLines) {
+            analyzer.processLine(rawLine);
+        }
+
+        return analyzer.finish();
+    }
+
     @Test
     void countsKnownLevel() {
         
@@ -18,7 +34,7 @@ class AnalyzerTest {
             new RawLine(1, "2024-03-15 02:14:08 | INFO | 192.168.1.45 | /login | success")
         );
         Map<String, Integer> rules = Map.of("INFO", 1);
-        AnalysisResult result = Analyzer.analyze(rawLines, rules, null, null);
+        AnalysisResult result = analyze(rawLines, rules, null, null);
 
         assertEquals(1, result.activitySummary().get("INFO"));
     }
@@ -39,7 +55,7 @@ class AnalyzerTest {
         LocalDateTime endTime =
                 LocalDateTime.of(2024, 3, 15, 3, 0, 0);
 
-        AnalysisResult result = Analyzer.analyze(
+        AnalysisResult result = analyze(
                 rawLines, rules, startTime, endTime
         );
 
@@ -62,7 +78,7 @@ class AnalyzerTest {
         LocalDateTime endTime =
                 LocalDateTime.of(2024, 3, 15, 3, 0, 0);
 
-        AnalysisResult result = Analyzer.analyze(
+        AnalysisResult result = analyze(
                 rawLines, rules, startTime, endTime
         );
 
@@ -89,7 +105,7 @@ class AnalyzerTest {
         LocalDateTime endTime =
                 LocalDateTime.of(2024, 3, 15, 3, 0, 0);
 
-        AnalysisResult result = Analyzer.analyze(
+        AnalysisResult result = analyze(
                 rawLines, rules, startTime, endTime
         );
 
@@ -117,7 +133,7 @@ class AnalyzerTest {
         LocalDateTime endTime =
                 LocalDateTime.of(2024, 3, 15, 3, 0, 0);
 
-        AnalysisResult result = Analyzer.analyze(
+        AnalysisResult result = analyze(
                 rawLines, rules, startTime, endTime
         );
 
@@ -144,7 +160,7 @@ class AnalyzerTest {
         LocalDateTime endTime =
                 LocalDateTime.of(2024, 3, 15, 2, 0, 0);
 
-        AnalysisResult result = Analyzer.analyze(
+        AnalysisResult result = analyze(
                 rawLines, rules, startTime, endTime
         );
 
@@ -172,7 +188,7 @@ class AnalyzerTest {
         LocalDateTime endTime =
                 LocalDateTime.of(2024, 3, 15, 3, 0, 0);
 
-        AnalysisResult result = Analyzer.analyze(
+        AnalysisResult result = analyze(
                 rawLines, rules, startTime, endTime
         );
 
@@ -207,7 +223,7 @@ class AnalyzerTest {
         LocalDateTime endTime =
                 LocalDateTime.of(2024, 3, 15, 3, 0, 0);
 
-        AnalysisResult result = Analyzer.analyze(
+        AnalysisResult result = analyze(
                 rawLines, rules, startTime, endTime
         );
 
@@ -230,7 +246,7 @@ class AnalyzerTest {
         LocalDateTime endTime =
                 LocalDateTime.of(2024, 3, 15, 3, 0, 0);
 
-        AnalysisResult result = Analyzer.analyze(
+        AnalysisResult result = analyze(
                 rawLines, rules, startTime, endTime
         );
 
@@ -252,7 +268,7 @@ class AnalyzerTest {
         LocalDateTime endTime =
                 LocalDateTime.of(2024, 3, 15, 3, 0, 0);
 
-        AnalysisResult result = Analyzer.analyze(
+        AnalysisResult result = analyze(
                 rawLines, rules, startTime, endTime
         );
 
@@ -274,7 +290,7 @@ class AnalyzerTest {
             "ERROR", 3
         );
 
-        AnalysisResult result = Analyzer.analyze(
+        AnalysisResult result = analyze(
                 rawLines, rules, null, null
         );
 
@@ -298,7 +314,7 @@ class AnalyzerTest {
             "ERROR", 3
         );
 
-        AnalysisResult result = Analyzer.analyze(
+        AnalysisResult result = analyze(
                 rawLines, rules, null, null
         );
 
@@ -335,7 +351,7 @@ class AnalyzerTest {
         LocalDateTime endTime =
                 LocalDateTime.of(2024, 3, 15, 3, 0, 0);
 
-        AnalysisResult result = Analyzer.analyze(
+        AnalysisResult result = analyze(
                 rawLines, rules, startTime, endTime
         );
 
@@ -362,7 +378,7 @@ class AnalyzerTest {
             "WARNING", 2
         );
 
-        AnalysisResult result = Analyzer.analyze(
+        AnalysisResult result = analyze(
                 rawLines, rules, null, null
         );
 
@@ -395,7 +411,7 @@ class AnalyzerTest {
             "ERROR", 3
         );
 
-        AnalysisResult result = Analyzer.analyze(
+        AnalysisResult result = analyze(
                 rawLines, rules, null, null
         );
 
@@ -423,7 +439,7 @@ class AnalyzerTest {
 
         Map<String, Integer> rules = Map.of("INFO", 1);
 
-        AnalysisResult result = Analyzer.analyze(
+        AnalysisResult result = analyze(
                 rawLines, rules, null, null
         );
 
@@ -442,7 +458,7 @@ class AnalyzerTest {
 
         Map<String, Integer> rules = Map.of("INFO", 1);
 
-        AnalysisResult result = Analyzer.analyze(
+        AnalysisResult result = analyze(
                 rawLines, rules, null, null
         );
 

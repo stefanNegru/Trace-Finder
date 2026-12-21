@@ -3,7 +3,9 @@ package io;
 
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.PushbackReader;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -16,9 +18,12 @@ import model.RawLine;
 public class LogReader implements AutoCloseable {
 
     private final PushbackReader reader;
+    private final String filePath;
     private int lineNumber = 0;
 
     public LogReader(String filePath) {
+        this.filePath = filePath;
+
         try {
             Path path = Path.of(filePath);
 
@@ -39,8 +44,16 @@ public class LogReader implements AutoCloseable {
                 );
             }
 
-            BufferedReader bufferedReader =
-                Files.newBufferedReader(path, StandardCharsets.UTF_8);
+            var decoder = StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT);
+
+            BufferedReader bufferedReader = new BufferedReader(
+                    new InputStreamReader(
+                            Files.newInputStream(path),
+                            decoder
+                    )
+            );
 
             this.reader = new PushbackReader(bufferedReader, 1);
 

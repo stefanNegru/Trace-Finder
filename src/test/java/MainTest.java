@@ -356,7 +356,7 @@ class MainTest {
         );
 
         assertEquals(1, result.exitCode());
-        assertTrue(result.stderr().contains("reading rules file"));
+        assertTrue(result.stderr().contains("Rules path is not a regular file"));
     }
 
     @Test
@@ -371,7 +371,7 @@ class MainTest {
         );
 
         assertEquals(1, result.exitCode());
-        assertTrue(result.stderr().contains("reading log file"));
+        assertTrue(result.stderr().contains("Log path is not a regular file"));
     }
 
     @Test
