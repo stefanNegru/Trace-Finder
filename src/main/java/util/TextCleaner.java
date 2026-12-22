@@ -9,7 +9,10 @@ public final class TextCleaner {
         StringBuilder result = new StringBuilder();
 
         value.codePoints().forEach(codePoint -> {
-            if (Character.getType(codePoint) != Character.FORMAT) {
+            int type = Character.getType(codePoint);
+
+            if (type != Character.FORMAT
+                    && type != Character.CONTROL) {
                 result.appendCodePoint(codePoint);
             }
         });
