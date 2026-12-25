@@ -2,3 +2,4 @@ report.txt
 out/
 *.class
 target/
+.vs/
