@@ -154,7 +154,8 @@ public class LogReader implements AutoCloseable {
             reader.close();
         } catch (IOException e) {
             throw new LogFileException(
-                "Error while closing log file. Reason: " + e.getMessage(),
+                "Error while closing log file: " + filePath
+                + ". Reason: " + e.getMessage(),
                 e
             );
         }

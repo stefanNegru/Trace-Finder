@@ -4,6 +4,7 @@ import java.util.Map;
 import analysis.Analyzer;
 import cli.CommandLineArguments;
 import cli.CommandLineParser;
+import exception.MalformedLineException;
 import exception.UnrecoverableException;
 import io.LogReader;
 import io.ReportWriter;
@@ -31,7 +32,11 @@ public class Main {
                 RawLine line;
 
                 while ((line = reader.readNext()) != null) {
-                    analyzer.processLine(line);
+                    try {
+                        analyzer.processLine(line);
+                    } catch (MalformedLineException e) {
+                        analyzer.recordMalformedLine(e);
+                    }
                 }
             }
 

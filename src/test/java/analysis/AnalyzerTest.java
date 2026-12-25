@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
+import exception.MalformedLineException;
 import model.AnalysisResult;
 import model.RawLine;
 
@@ -22,10 +23,18 @@ class AnalyzerTest {
         Analyzer analyzer = new Analyzer(rules, startTime, endTime);
 
         for (RawLine rawLine : rawLines) {
-            analyzer.processLine(rawLine);
+            processLineSafely(analyzer, rawLine);
         }
 
         return analyzer.finish();
+    }
+
+    private void processLineSafely(Analyzer analyzer, RawLine line) {
+        try {
+            analyzer.processLine(line);
+        } catch (MalformedLineException e) {
+            analyzer.recordMalformedLine(e);
+        }
     }
 
     @Test
@@ -577,7 +586,10 @@ class AnalyzerTest {
         String originalLine =
             "2026-12-20 12:00:00|HIGH|192.168.1.10|server-01";
 
-        analyzer.processLine(new RawLine(7, originalLine));
+        processLineSafely(
+            analyzer,
+            new RawLine(7, originalLine)
+        );
 
         AnalysisResult result = analyzer.finish();
 
@@ -600,7 +612,10 @@ class AnalyzerTest {
         String content = "a".repeat(256)
             + "... [line truncated: exceeds 4096 characters]";
 
-        analyzer.processLine(new RawLine(3, content, true));
+        processLineSafely(
+            analyzer, 
+            new RawLine(3, content, true)
+        );
 
         AnalysisResult result = analyzer.finish();
 
@@ -626,7 +641,10 @@ class AnalyzerTest {
         String originalLine =
             "2026-12-20 12:00:00|HIGH|192.168.1.10|server-01|login_failed|extra";
 
-        analyzer.processLine(new RawLine(1, originalLine));
+        processLineSafely(
+            analyzer, 
+            new RawLine(1, originalLine)
+        );
 
         AnalysisResult result = analyzer.finish();
 
@@ -646,7 +664,10 @@ class AnalyzerTest {
         String originalLine =
             "2026-12-20 12:00:00 | HIG\u200BH | 192.168.1.10 | server-01 | login_failed";
 
-        analyzer.processLine(new RawLine(1, originalLine));
+        processLineSafely(
+            analyzer,
+            new RawLine(1, originalLine)
+        );
 
         AnalysisResult result = analyzer.finish();
 
@@ -673,10 +694,10 @@ class AnalyzerTest {
             "2026-12-20 12:00:00|HIGH|192.168.1.10|server-01|login_failed"
         ));
 
-        analyzer.processLine(new RawLine(
-            2,
-            "2026-12-20 12:01:00|UNKNOWN|192.168.1.10|server-01|unknown_event"
-        ));
+        processLineSafely(
+            analyzer,
+            new RawLine(2, "2026-12-20 12:01:00|UNKNOWN|192.168.1.10|server-01|unknown_event")
+        );
 
         AnalysisResult result = analyzer.finish();
 
@@ -706,7 +727,10 @@ class AnalyzerTest {
         String originalLine =
             "2026-13-20 12:00:00|HIGH|192.168.1.10|server-01|login_failed";
 
-        analyzer.processLine(new RawLine(8, originalLine));
+        processLineSafely(
+            analyzer,
+            new RawLine(8, originalLine)
+        );
 
         AnalysisResult result = analyzer.finish();
 

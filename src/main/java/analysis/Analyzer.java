@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import exception.MalformedLineException;
 import model.AnalysisResult;
 import model.FlaggedEntry;
 import model.MalformedLine;
@@ -55,22 +56,19 @@ public class Analyzer {
     public void processLine(RawLine rawLine) {
 
         if (rawLine.oversized()) {
-            malformedLines.add(
-                new MalformedLine(rawLine.lineNumber(), rawLine.content())
+            throw new MalformedLineException(
+                rawLine.lineNumber(),
+                rawLine.content()
             );
-            return;
         }
 
         String[] fields = rawLine.content().split("\\|", -1);
 
         if (fields.length != 5) {
-            malformedLines.add(
-                    new MalformedLine(
-                            rawLine.lineNumber(),
-                            rawLine.content()
-                    )
+            throw new MalformedLineException(
+                rawLine.lineNumber(),
+                rawLine.content()
             );
-            return;
         }
 
         String timestamp = TextCleaner.clean(fields[0]);
@@ -85,13 +83,11 @@ public class Analyzer {
                     TIMESTAMP_FORMATTER
             );
         } catch (DateTimeParseException e) {
-            malformedLines.add(
-                    new MalformedLine(
-                            rawLine.lineNumber(),
-                            rawLine.content()
-                    )
+            throw new MalformedLineException(
+                    rawLine.lineNumber(),
+                    rawLine.content(),
+                    e
             );
-            return;
         }
 
         if (startTime != null && parsedTimestamp.isBefore(startTime)) {
@@ -132,6 +128,15 @@ public class Analyzer {
 
             suspiciousIpSet.add(sourceIp);
         }
+    }
+
+    public void recordMalformedLine(MalformedLineException e) {
+        malformedLines.add(
+            new MalformedLine(
+                e.getLineNumber(),
+                e.getOriginalContent()
+            )
+        );
     }
 
     public AnalysisResult finish() {
